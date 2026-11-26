@@ -178,6 +178,31 @@ final class LabelExtrasTests: XCTestCase {
         }
     }
 
+    func testPortraitLabelIsOneBarAcrossTheBottomWithAnyMixOfExtras() throws {
+        let folder = try temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let picture = folder.appendingPathComponent("cover.png")
+        try writePNG(width: 600, height: 600, to: picture)
+        let image = try CoverArt(url: picture)
+        for cover in [nil, image] {
+            for link in ["", "example.com"] {
+                let credits = SongCredits(artist: "Beyonce", title: "Formation", link: link)
+                let artwork = try LabelArtwork.render(credits: credits, cover: cover, width: 1080, height: 1920)
+                let name = "cover \(cover != nil), link '\(link)'"
+                XCTAssertEqual(artwork.labelBounds.minX, 0, accuracy: 0.5, name)
+                XCTAssertEqual(artwork.labelBounds.width, 1080, accuracy: 0.5, name)
+                let text = try XCTUnwrap(artwork.textBounds)
+                for side in [artwork.coverBounds, artwork.qrBounds].compactMap({ $0 }) {
+                    XCTAssertTrue(artwork.labelBounds.contains(side), name)
+                    XCTAssertFalse(text.intersects(side), name)
+                    XCTAssertEqual(text.midY, side.midY, accuracy: 30, "\(name): text is centred in the row")
+                }
+            }
+        }
+        let wide = try LabelArtwork.render(credits: SongCredits(title: "Formation"), width: 1920, height: 1080)
+        XCTAssertLessThan(wide.labelBounds.width, 960, "Landscape still hugs its text")
+    }
+
     func testCoverSitsLeftOfTheCitationAtAReadableSize() throws {
         let folder = try temporaryFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -196,7 +221,7 @@ final class LabelExtrasTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(art.height, CGFloat(min(width, height)) * 0.16 - 0.5, "Cover is large enough to read as album art")
             XCTAssertGreaterThanOrEqual(text.minY, art.minY - 1.5, "Text stays within the cover's height")
             XCTAssertLessThanOrEqual(text.maxY, art.maxY + 1.5)
-            XCTAssertLessThanOrEqual(text.maxX, CGFloat(width) * 0.85 + 0.5)
+            XCTAssertLessThanOrEqual(text.maxX, CGFloat(width) * (height > width ? 0.95 : 0.85) + 0.5)
             XCTAssertTrue(artwork.labelBounds.contains(art))
         }
         let plain = try LabelArtwork.render(credits: credits, width: 1920, height: 1080)

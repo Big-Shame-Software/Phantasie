@@ -2,7 +2,7 @@
 
 Xcode 27.2, Swift 6.4.2, macOS 27.2 SDK, Apple silicon. Run `swift test` outside any restrictive sandbox: a sandbox may report no Metal device.
 
-43 tests pass with `swift test` and `xcodebuild test`.
+44 tests pass with `swift test` and `xcodebuild test`.
 
 ## Covered by the automated tests
 
@@ -17,6 +17,7 @@ Xcode 27.2, Swift 6.4.2, macOS 27.2 SDK, Apple silicon. Run `swift test` outside
 ## Checked by hand on this build
 
 - A 4K export with cover art, citation, rule and QR code: the code decoded from frames at 2 and 9 seconds and was gone near the end with Fade on.
+- Portrait 4K exports with the full-width bar, with and without cover and QR code: frames inspected, and the code decoded.
 - Opening a file on a cold start, and the credits sheet layout.
 - The "one recording at a time" alert window appears for a second file; its text was not seen.
 

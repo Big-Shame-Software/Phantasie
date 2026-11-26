@@ -23,6 +23,7 @@ You have a song and the video site wants a picture to go with it. A single still
 - Keeps the label, cover and QR code up for the whole video (**On**) or shows them for 8 seconds and fades them over 2 (**Fade**). Your choice is remembered.
 - Remembers artist names you've confirmed and offers them in a menu. **Forget All Artists** clears the list.
 - Opens a song dropped on its window or Dock icon.
+- In **Portrait · 9:16**, runs the label as one bar across the bottom, with the cover on the left and the QR code on the right.
 - Previews the label before you export.
 - Includes a command-line tool.
 

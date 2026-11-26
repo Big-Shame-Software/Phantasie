@@ -48,15 +48,15 @@ Source: bss-release SKILL.md §B.7
 TZ=UTC git commit. Lightweight tag vX.Y.Z only.
 Source: bss-release SKILL.md §B.8
 
-## [task] rel-gate: bss-check.sh --push is clean {area: Release, tags: release}
+## [task] rel-gate: bss-check.sh --push is clean {status: done, closed: 2026-11-26, area: Release, tags: release}
 The identity gate passes with no findings (source, settings, git, built app).
 Source: bss-release SKILL.md §B.9
 
-## [task] rel-push: Owner approved the push; gh user is big-shame-bot {area: Release, tags: release}
+## [task] rel-push: Owner approved the push; gh user is big-shame-bot {status: done, closed: 2026-11-26, area: Release, tags: release}
 Public action: ask first.
 Source: bss-release SKILL.md §B.10
 
-## [task] rel-org: Org profile updated if the app list changed {area: Release, tags: release}
+## [task] rel-org: Org profile updated if the app list changed {status: done, closed: 2026-11-26, area: Release, tags: release}
 BigShame/org-profile, gated too.
 Source: bss-release SKILL.md §B.11
 

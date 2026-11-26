@@ -154,7 +154,7 @@ final class PipelineTests: XCTestCase {
             XCTAssertEqual(preview.labelBounds.minY * factor, export.labelBounds.minY, accuracy: 1)
             XCTAssertEqual(preview.labelBounds.height * factor, export.labelBounds.height, accuracy: 1)
             XCTAssertGreaterThanOrEqual(export.labelBounds.minX, 0)
-            XCTAssertLessThan(export.labelBounds.maxX, CGFloat(orientation.profile.width))
+            XCTAssertLessThanOrEqual(export.labelBounds.maxX, CGFloat(orientation.profile.width))
             XCTAssertLessThan(export.labelBounds.maxY, CGFloat(orientation.profile.height))
             let detail = try XCTUnwrap(preview.image.cropping(to: preview.labelBounds.integral))
             try NSBitmapImageRep(cgImage: detail).representation(using: .png, properties: [:])!.write(to: FileManager.default.temporaryDirectory.appendingPathComponent("phantasie-label-detail-\(orientation.rawValue).png"))
@@ -370,14 +370,22 @@ final class PipelineTests: XCTestCase {
             let bounds = artwork.labelBounds
             let w = CGFloat(width), h = CGFloat(height)
             let fontSize = min(w, h) * 0.027 * LabelFont.previousCapHeightRatio / CGFloat(try LabelFont.capHeightRatio())
-            // Text sits on the 5% title-safe insets; the panel extends half a size beyond them.
-            XCTAssertEqual(bounds.minX + fontSize * 0.7, w * 0.05, accuracy: 0.5)
-            XCTAssertLessThanOrEqual(bounds.maxX - fontSize * 0.7, w * 0.85 + 0.5)
+            // Text sits on the 5% title-safe insets. Wide frames wrap the panel around it; tall frames run it edge to edge.
+            let portrait = height > width
+            let text = try XCTUnwrap(artwork.textBounds)
+            XCTAssertEqual(text.minX, w * 0.05, accuracy: 2)
+            XCTAssertLessThanOrEqual(text.maxX, w * (portrait ? 0.95 : 0.85) + 0.5)
+            if portrait {
+                XCTAssertEqual(bounds.minX, 0, accuracy: 0.5)
+                XCTAssertEqual(bounds.width, w, accuracy: 0.5)
+            } else {
+                XCTAssertEqual(bounds.minX + fontSize * 0.7, w * 0.05, accuracy: 0.5)
+                XCTAssertLessThanOrEqual(bounds.width, w * 0.8 + fontSize * 1.4 + 0.5)
+            }
             XCTAssertEqual(h - bounds.maxY + fontSize * 0.5, h * 0.05, accuracy: 0.5)
             XCTAssertGreaterThanOrEqual(bounds.minY + fontSize * 0.5, h * 0.05 - 0.5)
-            XCTAssertLessThanOrEqual(bounds.width, w * 0.8 + fontSize * 1.4 + 0.5)
             let rule = try XCTUnwrap(artwork.ruleBounds)
-            XCTAssertLessThanOrEqual(rule.width, w * 0.8 + 0.5)
+            XCTAssertLessThanOrEqual(rule.width, w * (portrait ? 0.9 : 0.8) + 0.5)
         }
         let short = try LabelArtwork.render(credits: SongCredits(artist: "Beyonce", title: "Formation", album: "Lemonade", recordLabel: "Parkwood Entertainment", year: "2015"), width: 1920, height: 1080)
         XCTAssertEqual(short.citationLineCount, 1)

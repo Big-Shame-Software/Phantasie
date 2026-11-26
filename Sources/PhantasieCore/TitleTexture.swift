@@ -166,8 +166,11 @@ private struct LabelLayout {
             let right = (w * 0.95).rounded(.down), bottom = (h * 0.05).rounded(.down)
             qr = QR(rect: CGRect(x: right - side, y: bottom, width: side, height: side), image: code, module: module)
         }
-        // The citation stays left of the QR code, with a gap, and inside the 80% text width.
-        let rightLimit = min(w * 0.85, qr.map { $0.rect.minX - fontSize } ?? w * 0.85)
+        // A tall frame gets a bar across the whole bottom: cover, citation and QR code share one row.
+        let portrait = h > w
+        // The citation stays left of the QR code, with a gap. Wide frames also keep it inside the 80% text width.
+        let widest = w * (portrait ? 0.95 : 0.85)
+        let rightLimit = min(widest, qr.map { $0.rect.minX - fontSize } ?? widest)
 
         func block(textX: CGFloat) -> TextBlock {
             textBlock(c, heavy: heavy, medium: medium, x: textX, maxWidth: max(rightLimit - textX, fontSize * 6), originalString: original,
@@ -183,18 +186,20 @@ private struct LabelLayout {
                 side = text.top - inset
                 text = block(textX: x0 + side + coverGap)
             }
-            // Centre a shorter text block beside the cover.
-            text.shift(up: max(0, (side - (text.top - inset)) / 2))
         }
+        // Centre a shorter text block beside the cover, and in the bar beside the QR code too.
+        let rowHeight = max(side, portrait ? qr?.rect.height ?? 0 : 0)
+        text.shift(up: max(0, (rowHeight - (text.top - inset)) / 2))
         let textX = x0 + (cover == nil ? 0 : side + coverGap)
         let coverCard = cover.map { Cover(rect: CGRect(x: x0, y: inset, width: side, height: side), image: $0) }
 
-        let top = max(text.top, cover == nil ? 0 : inset + side)
+        let top = max(text.top, rowHeight > 0 ? inset + rowHeight : 0)
         let vertical = fontSize * 0.5
         let bottom = max(0, inset - vertical)
         let panelLeft = max(0, x0 - fit)
-        let panel = CGRect(x: panelLeft, y: bottom, width: textX + text.width + fit - panelLeft, height: top + vertical - bottom)
-        let rule = text.ruleY.map { CGRect(x: textX, y: $0, width: text.width, height: max(1, fontSize * 0.05)) }
+        let panel = CGRect(x: portrait ? 0 : panelLeft, y: bottom, width: portrait ? w : textX + text.width + fit - panelLeft, height: top + vertical - bottom)
+        let ruleWidth = portrait ? rightLimit - textX : text.width
+        let rule = text.ruleY.map { CGRect(x: textX, y: $0, width: ruleWidth, height: max(1, fontSize * 0.05)) }
         var bounds = panel
         if let qr { bounds = bounds.union(qr.rect) }
         return LabelLayout(bounds: bounds, panel: panel, rule: rule, lines: text.lines, citationLineCount: text.citationLineCount,
