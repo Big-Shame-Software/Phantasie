@@ -1,0 +1,86 @@
+name: Phantasie
+options:
+  bundleIdPrefix: io.github.big-shame-software
+  deploymentTarget:
+    macOS: '27.0'
+  # XcodeGen cannot set a file type, and Xcode compiles any .metal file it finds in a target (even in Resources).
+  # LivingLight.metal must ship as plain text for MetalFrameRenderer to compile it at runtime, so mark it as text.
+  postGenCommand: sed -i '' 's/\(LivingLight.metal \*\/ = {isa = PBXFileReference; \)lastKnownFileType = sourcecode.metal;/\1lastKnownFileType = text;/' Phantasie.xcodeproj/project.pbxproj
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+    MACOSX_DEPLOYMENT_TARGET: '27.0'
+    MARKETING_VERSION: 0.1.0
+    CURRENT_PROJECT_VERSION: 1
+    DEVELOPMENT_TEAM: ''
+    CODE_SIGN_IDENTITY: '-'
+    CODE_SIGN_STYLE: Manual
+    CLANG_ENABLE_CODE_COVERAGE: NO
+  configs:
+    Release:
+      ENABLE_DEBUG_DYLIB: NO
+targets:
+  PhantasieCore:
+    type: framework
+    platform: macOS
+    sources:
+      - path: Sources/PhantasieCore
+        excludes: [LivingLight.metal, Fonts]
+      # Copied into the framework as a source file and compiled at runtime (MetalFrameRenderer), not into a metallib.
+      - path: Sources/PhantasieCore/LivingLight.metal
+        buildPhase: resources
+      # Flat resources in the framework bundle, matching Package.swift. The OFL text ships with the fonts.
+      - path: Sources/PhantasieCore/Fonts/OstrichSans-Heavy.otf
+        buildPhase: resources
+      - path: Sources/PhantasieCore/Fonts/OstrichSans-Medium.otf
+        buildPhase: resources
+      - path: Sources/PhantasieCore/Fonts/OstrichSans-OFL.txt
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.big-shame-software.Phantasie.Core
+        PRODUCT_NAME: PhantasieCore
+        GENERATE_INFOPLIST_FILE: YES
+        DEFINES_MODULE: YES
+  Phantasie:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources/PhantasieApp
+      # Icon Composer document; compiled by actool into Assets.car as the app icon "Phantasie".
+      - path: Packaging/Phantasie.icon
+      # Loaded by name by the About window (Bundle.main).
+      - path: .github/big-shame-logo.png
+        buildPhase: resources
+    dependencies:
+      - target: PhantasieCore
+        embed: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.big-shame-software.Phantasie
+        PRODUCT_NAME: Phantasie
+        INFOPLIST_FILE: Packaging/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: Phantasie
+        ENABLE_HARDENED_RUNTIME: NO
+        ENABLE_APP_SANDBOX: NO
+        DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
+  PhantasieCoreTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Tests/PhantasieCoreTests]
+    dependencies:
+      - target: PhantasieCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.big-shame-software.PhantasieTests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Phantasie:
+    build:
+      targets:
+        Phantasie: all
+        PhantasieCore: all
+        PhantasieCoreTests: [test]
+    test:
+      targets: [PhantasieCoreTests]
