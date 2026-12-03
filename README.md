@@ -28,6 +28,8 @@ You have a song and the video site wants a picture to go with it. A single still
 - Previews the label before you export.
 - Includes a command-line tool.
 
+<p align="center"><img src=".github/screenshot-preview.png" alt="The live preview in the Phantasie window: ribbons of light with the sample credits label, cover art and a QR code, above play, scrub, Edit Credits, Close and Export buttons" width="640"></p>
+
 ## What it doesn't do yet
 
 - It takes one recording at a time, mono or stereo. There is no batch export or Shortcuts support.
