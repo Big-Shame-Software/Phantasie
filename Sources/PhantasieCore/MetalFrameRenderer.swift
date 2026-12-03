@@ -3,8 +3,8 @@ import Metal
 import CoreVideo
 
 final class MetalFrameRenderer {
-    private let device: MTLDevice
-    private let queue: MTLCommandQueue
+    let device: MTLDevice
+    let queue: MTLCommandQueue
     private let pipeline: MTLComputePipelineState
     private var titles: MTLTexture?
     private var cache: CVMetalTextureCache!
@@ -29,10 +29,20 @@ final class MetalFrameRenderer {
         let status = CVMetalTextureCacheCreateTextureFromImage(nil, cache, buffer, nil, .bgra8Unorm,
             CVPixelBufferGetWidth(buffer), CVPixelBufferGetHeight(buffer), 0, &wrapper)
         guard status == kCVReturnSuccess, let wrapper, let texture = CVMetalTextureGetTexture(wrapper),
-              let command = queue.makeCommandBuffer(), let encoder = command.makeComputeCommandEncoder() else {
+              let command = queue.makeCommandBuffer() else {
             throw PhantasieError.message("Could not allocate a GPU frame.")
         }
+        try encode(into: texture, commandBuffer: command, time: time, features: features, seed: seed, labelOpacity: labelOpacity, direction: direction)
+        command.commit(); command.waitUntilCompleted()
+        if let error = command.error { throw error }
+    }
+    func render(into buffer: CVPixelBuffer, time: Double, frame: FrameInputs, seed: UInt32) throws {
+        try render(into: buffer, time: time, features: frame.features, seed: seed, labelOpacity: frame.labelOpacity, direction: frame.direction)
+    }
+    /// Encodes one frame into `texture` without committing, so a caller can present it on screen.
+    func encode(into texture: MTLTexture, commandBuffer: MTLCommandBuffer, time: Double, features: MusicalFeatures, seed: UInt32, labelOpacity: Float = 0, direction: VisualDirection = .neutral) throws {
         if titles == nil { titles = try TitleTexture.make(credits: nil, width: 1, height: 1, device: device) }
+        guard let encoder = commandBuffer.makeComputeCommandEncoder() else { throw PhantasieError.message("Could not allocate a GPU frame.") }
         let parameters = [SIMD4<Float>(Float(time), features.energy, Float(seed % 10000) / 1000, features.motion),
             SIMD4<Float>(features.bass, features.mids, features.treble, features.onset),
             SIMD4<Float>(features.width, features.beat, features.vocal, labelOpacity),
@@ -45,7 +55,6 @@ final class MetalFrameRenderer {
         parameters.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 0) }
         encoder.dispatchThreads(MTLSize(width: texture.width, height: texture.height, depth: 1),
                                 threadsPerThreadgroup: MTLSize(width: 16, height: 16, depth: 1))
-        encoder.endEncoding(); command.commit(); command.waitUntilCompleted()
-        if let error = command.error { throw error }
+        encoder.endEncoding()
     }
 }

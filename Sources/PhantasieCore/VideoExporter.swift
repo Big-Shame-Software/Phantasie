@@ -1,7 +1,6 @@
 import Foundation
 import AVFoundation
 import CoreVideo
-import OSLog
 
 public struct ExportProfile: Sendable {
     public let width: Int
@@ -18,8 +17,11 @@ public struct ExportProgress: Sendable {
 }
 
 public enum VideoExporter {
+    static func averageBitRate(for profile: ExportProfile) -> Int {
+        max(4_000_000, Int((60_000_000 * Double(profile.width * profile.height) / Double(3840 * 2160)).rounded()))
+    }
     public static func export(source: URL, destination: URL, profile: ExportProfile = .youtube, credits: SongCredits? = nil, cover: CoverArt? = nil,
-        labelTiming: LabelTiming.Mode = .on, overwrite: Bool = false, progress: @escaping @Sendable (ExportProgress) -> Void = { _ in }) async throws {
+        labelTiming: LabelTiming.Mode = .on, overwrite: Bool = false, plan: SongPlan? = nil, progress: @escaping @Sendable (ExportProgress) -> Void = { _ in }) async throws {
         progress(.init(fraction: 0, stage: "Checking destination"))
         let sourcePath = source.resolvingSymlinksInPath().standardizedFileURL
         let outputPath = destination.resolvingSymlinksInPath().standardizedFileURL
@@ -37,19 +39,11 @@ public enum VideoExporter {
         defer { try? FileManager.default.removeItem(at: folder) }
         progress(.init(fraction: 0, stage: "Opening recording"))
         let readableSource = try await AudioSourcePreparer.prepare(source, in: folder)
-        progress(.init(fraction: 0, stage: "Analyzing recording"))
-        let analysis = try AudioAnalyzer.analyze(readableSource)
-        progress(.init(fraction: 0, stage: "Understanding rhythm and instruments"))
-        let score: MusicalScore?
-        do { score = try await MusicalScore.analyze(readableSource) }
-        catch is CancellationError { throw CancellationError() }
-        catch {
-            score = nil
-            Logger(subsystem: "io.github.big-shame-software.Phantasie", category: "Analysis").warning("Music Understanding unavailable; using spectral analysis: \(error.localizedDescription, privacy: .public)")
-        }
-        try Task.checkCancellation()
-        progress(.init(fraction: 0, stage: "Composing visual score"))
-        let visualScore = try ArtDirector.plan(analysis: analysis, nativeBoundaries: score?.sectionBoundaries)
+        // A plan from the live preview is reused, so the recording is not analysed twice.
+        let songPlan: SongPlan
+        if let plan { songPlan = plan }
+        else { songPlan = try await SongPlan.make(readableSource: readableSource) { progress(.init(fraction: 0, stage: $0)) } }
+        let analysis = songPlan.analysis
         let silentURL = folder.appendingPathComponent("picture.mp4")
         let renderer = try MetalFrameRenderer()
         if let credits {
@@ -64,7 +58,7 @@ public enum VideoExporter {
             AVVideoColorPropertiesKey: [AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
                 AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
                 AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2],
-            AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: max(profile.width, profile.height) >= 3840 ? 60_000_000 : 4_000_000,
+            AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: averageBitRate(for: profile),
                 AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel, AVVideoExpectedSourceFrameRateKey: profile.fps,
                 AVVideoMaxKeyFrameIntervalKey: profile.fps * 2]])
         var attributes = CVPixelBufferCreationAttributes(pixelFormatType: .init(rawValue: kCVPixelFormatType_32BGRA),
@@ -82,8 +76,7 @@ public enum VideoExporter {
                 let time = Double(index) / Double(profile.fps)
                 try autoreleasepool {
                     try buffer.withUnsafeBuffer { raw in
-                        let features = analysis.features(at: time)
-                        try renderer.render(into: raw, time: time, features: score?.applying(to: features, at: time) ?? features, seed: analysis.seed, labelOpacity: credits == nil ? 0 : LabelTiming.opacity(at: time, duration: analysis.duration, mode: labelTiming), direction: visualScore.direction(at: time))
+                        try renderer.render(into: raw, time: time, frame: songPlan.frame(at: time, labelTiming: labelTiming, hasLabel: credits != nil), seed: analysis.seed)
                     }
                 }
                 let frame = CVReadOnlyPixelBuffer(buffer)

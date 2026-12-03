@@ -17,6 +17,7 @@ You have a song and the video site wants a picture to go with it. A single still
 - Analyses the recording on your Mac: loudness, frequency bands, stereo width, and Apple's Music Understanding beats, vocal activity and song sections.
 - Draws seeded ribbons that react to those. Passages that sound alike get a related composition, and the final seconds settle.
 - Exports 3840 × 2160 (**Landscape · 16:9**) or 2160 × 3840 (**Portrait · 9:16**) H.264 video at 60 fps with an AAC soundtrack.
+- Offers a live **Preview** in the main window. It draws the artwork as the song plays, with the label, cover, QR code and the On or Fade timing, and writes no file. It has a play/pause button, a scrub bar and the elapsed and total time. Export from the preview reuses its analysis.
 - Shows a citation lower left, as in `Beyonce. “Formation.” Lemonade. Parkwood Entertainment, 2015.`, set in Ostrich Sans (all capitals). An optional **Originally by** line sits under a rule. It reads what's embedded in the file, and you can edit it first.
 - Draws album cover art beside the citation, from the file's embedded art or an image you choose.
 - Draws a QR code for a web link, lower right, if you give it one.
@@ -30,7 +31,9 @@ You have a song and the video site wants a picture to go with it. A single still
 ## What it doesn't do yet
 
 - It takes one recording at a time, mono or stereo. There is no batch export or Shortcuts support.
-- There is no preview of the artwork before you export, and the label preview doesn't show the fade.
+- The live preview follows the audio player's clock, read at each display refresh. The picture can trail the sound by a frame or two, and with Bluetooth headphones it can run ahead of what you hear.
+- Colour in the live preview hasn't been compared with the exported file played in QuickTime. The preview is tagged Rec. 709, like the video.
+- The label preview on the credits sheet is a still and doesn't show the fade. The live preview does.
 - The QR code has been decoded from exported frames in software. It hasn't been scanned from a screen with a phone. With **Fade**, viewers have only the first few seconds to scan it.
 - A citation longer than three lines is cut off with three periods. Characters Ostrich Sans lacks are drawn in a substitute font.
 - The AAC soundtrack uses Apple's M4A preset. You can't choose its bitrate or sample rate.
@@ -47,9 +50,10 @@ You have a song and the video site wants a picture to go with it. A single still
 3. Pick **Landscape · 16:9** or **Portrait · 9:16**.
 4. Optionally add a cover with **Choose Image…**, or type a **QR code link**.
 5. Under **Label**, pick **On** or **Fade**.
-6. Click **Continue to Export…**.
-7. Choose where to save the MP4.
-8. When it finishes, click **Play Video** or **Show in Finder**.
+6. Optionally click **Preview** to watch it first. **Edit Credits** goes back to the sheet with your choices, **Close** ends the preview, and **Export…** carries on to step 8.
+7. Otherwise click **Continue to Export…**.
+8. Choose where to save the MP4. Cancelling the save dialog from a preview keeps the preview.
+9. When it finishes, click **Play Video** or **Show in Finder**.
 
 ### Command line
 
@@ -57,7 +61,7 @@ You have a song and the video site wants a picture to go with it. A single still
 swift run phantasie render song.wav video.mp4 --title "Song title" --artist "Artist"
 ```
 
-- `render INPUT OUTPUT` also takes `--album`, `--label`, `--year`, `--originally-by`, `--cover IMAGE`, `--link URL`, `--fade`, `--portrait` and `--smoke` (a small test export). Without an embedded title, `--title` is required. It won't overwrite an existing file.
+- `render INPUT OUTPUT` also takes `--album`, `--label`, `--year`, `--originally-by`, `--cover IMAGE`, `--link URL`, `--fade`, `--portrait`, `--preview` (a 960 × 540 export, or 540 × 960 with `--portrait`) and `--smoke` (a small test export). Without an embedded title, `--title` is required. It won't overwrite an existing file.
 - `analyze INPUT`, `understand INPUT` and `direct INPUT` print the analysis and the visual plan as JSON.
 - `validate OUTPUT` checks an exported video.
 

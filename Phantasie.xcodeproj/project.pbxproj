@@ -23,6 +23,7 @@
 		609F970228C2092D09134235 /* QRCode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AC44324AA7C3C7C28677A34 /* QRCode.swift */; };
 		6296FBAB6C44434E4719CE76 /* MusicalFeatures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6442982572C7B1F25D7D92C3 /* MusicalFeatures.swift */; };
 		75F5AB14E9857095913DD11B /* big-shame-logo.png in Resources */ = {isa = PBXBuildFile; fileRef = 173D77279FE03E26FFCC0516 /* big-shame-logo.png */; };
+		7953BB425709BFCE3670FFF1 /* SongPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EBE53D2CDC5F55AC343FF21 /* SongPlan.swift */; };
 		7C076F3EFD3278AF0196EA75 /* ArtDirectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D048464AFA43865BF4DCA78C /* ArtDirectorTests.swift */; };
 		7DCB0B5305D7EF9062AA3AAD /* AudioSourcePreparer.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACA9A4B85C6394A1D0A88BF9 /* AudioSourcePreparer.swift */; };
 		80F3E2F089EE8C631C269018 /* BSSBrand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01BBF6BB9AC7847902A3AA68 /* BSSBrand.swift */; };
@@ -40,6 +41,7 @@
 		FDB69031654843AC4E58B860 /* PipelineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D4689C30B5F0A57BCA2C075 /* PipelineTests.swift */; };
 		FE0E6D3ADBFCE383EABE6098 /* VideoExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79C7E0C1F42BE8AD5A02B6D5 /* VideoExporter.swift */; };
 		FF9736C2F6C36553C098D900 /* LabelExtrasTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9DA9CA0C55289741CC150C3 /* LabelExtrasTests.swift */; };
+		FFE1B2E6C74EDAF0B1960ED9 /* LivePreviewScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7101A88474EFF30A2F5BD7EA /* LivePreviewScreen.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -89,6 +91,7 @@
 		0D4973ACD7557000E6E55671 /* Phantasie.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Phantasie.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		173D77279FE03E26FFCC0516 /* big-shame-logo.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "big-shame-logo.png"; sourceTree = "<group>"; };
 		1B272300A1D07C95EB53CD51 /* VideoOrientation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoOrientation.swift; sourceTree = "<group>"; };
+		3EBE53D2CDC5F55AC343FF21 /* SongPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SongPlan.swift; sourceTree = "<group>"; };
 		4261007E3E0AE0B30C0F3943 /* ArtistMemoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtistMemoryTests.swift; sourceTree = "<group>"; };
 		45A8C228D335C9F4791B3BDE /* PhantasieCore.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = PhantasieCore.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		47D544407B9B597406A4EA2C /* LabelFont.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabelFont.swift; sourceTree = "<group>"; };
@@ -99,6 +102,7 @@
 		6442982572C7B1F25D7D92C3 /* MusicalFeatures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicalFeatures.swift; sourceTree = "<group>"; };
 		66FFF24A0325D334C75B6239 /* ArtDirector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtDirector.swift; sourceTree = "<group>"; };
 		70E25A0C193BF90414188923 /* OstrichSans-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "OstrichSans-OFL.txt"; sourceTree = "<group>"; };
+		7101A88474EFF30A2F5BD7EA /* LivePreviewScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LivePreviewScreen.swift; sourceTree = "<group>"; };
 		72D2E568F751632B716DB39A /* CoverArt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoverArt.swift; sourceTree = "<group>"; };
 		79C7E0C1F42BE8AD5A02B6D5 /* VideoExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoExporter.swift; sourceTree = "<group>"; };
 		7D4689C30B5F0A57BCA2C075 /* PipelineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PipelineTests.swift; sourceTree = "<group>"; };
@@ -165,6 +169,7 @@
 				92B9181BF64391586CFA1BD9 /* PhantasieResources.swift */,
 				9AC44324AA7C3C7C28677A34 /* QRCode.swift */,
 				593A91E6B5E808A0E7ACEA66 /* SongCredits.swift */,
+				3EBE53D2CDC5F55AC343FF21 /* SongPlan.swift */,
 				E11FBE4F8CA3702A06E86413 /* TitleTexture.swift */,
 				79C7E0C1F42BE8AD5A02B6D5 /* VideoExporter.swift */,
 				1B272300A1D07C95EB53CD51 /* VideoOrientation.swift */,
@@ -202,6 +207,7 @@
 				A5B3F126F84AD1C2A3D377C9 /* AboutView.swift */,
 				01BBF6BB9AC7847902A3AA68 /* BSSBrand.swift */,
 				A8392D218F022DE3E61F5CB9 /* LabelPreviewView.swift */,
+				7101A88474EFF30A2F5BD7EA /* LivePreviewScreen.swift */,
 				87F1947DB84B1C67E259E9D6 /* PhantasieApp.swift */,
 				5D52F21221AA4A3068D023B4 /* PixelTape.swift */,
 			);
@@ -374,6 +380,7 @@
 				1B9A7904DD8370C37CA2070F /* AboutView.swift in Sources */,
 				80F3E2F089EE8C631C269018 /* BSSBrand.swift in Sources */,
 				1CFF571558AF2137D90A0E63 /* LabelPreviewView.swift in Sources */,
+				FFE1B2E6C74EDAF0B1960ED9 /* LivePreviewScreen.swift in Sources */,
 				E50E7F68E8C0333B90D52A2C /* PhantasieApp.swift in Sources */,
 				1263CBA38B912D8245E1D5E9 /* PixelTape.swift in Sources */,
 			);
@@ -394,6 +401,7 @@
 				5291C70E08695938A062A838 /* PhantasieResources.swift in Sources */,
 				609F970228C2092D09134235 /* QRCode.swift in Sources */,
 				13AEE8558FD79BA40D81F7FA /* SongCredits.swift in Sources */,
+				7953BB425709BFCE3670FFF1 /* SongPlan.swift in Sources */,
 				A3AE0FC2132B63268CCDF74C /* TitleTexture.swift in Sources */,
 				FE0E6D3ADBFCE383EABE6098 /* VideoExporter.swift in Sources */,
 				BB36622AD1B0A1D3B0CDE6E9 /* VideoOrientation.swift in Sources */,
@@ -480,7 +488,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -500,7 +508,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 27.0;
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.2.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -633,7 +641,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = "";
 				ENABLE_DEBUG_DYLIB = NO;
@@ -648,7 +656,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 27.0;
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.2.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";

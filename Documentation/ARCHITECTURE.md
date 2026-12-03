@@ -16,7 +16,7 @@ The app is built from `Phantasie.xcodeproj` (generated from `project.yml`); `Pac
 - Source AAC encoding uses an Apple preset; exact bitrate/sample-rate enforcement is pending. Multichannel audio is rejected rather than silently downmixed.
 - GPU completion is synchronous per frame. Profile before adding bounded in-flight command buffers.
 - Rendering progress reserves the final 15% for soundtrack conversion, mux, and validation. No time-remaining estimate yet.
-- No live preview yet. The visual is intentionally simple to establish the native pipeline first.
+- The app's live preview (see Live preview below) is not compared for colour against the exported file, and its picture can drift from the sound by a frame or two. The visual is intentionally simple to establish the native pipeline first.
 
 ## Music response revision
 
@@ -67,5 +67,19 @@ Transitions use smoothstep over a window centered on each boundary, capped at fi
 For portrait, the shader rotates its procedural coordinate field onto the long axis and normalizes by the shorter edge. Labels are composited afterward in output coordinates. Core Text sizing uses the shorter image edge; label positioning retains 5% frame insets.
 
 `LabelArtwork.render` draws an RGBA bitmap and exposes its image and label bounds. `TitleTexture` uploads this same bitmap format to Metal. `LabelPreviewView` renders proportional preview images off the main actor after a 100 ms typing debounce, discards cancelled/stale results, and displays both the full frame and a cropped label detail. No song rendering is needed for the preview. Empty credits draw a completely transparent bitmap.
+
+### Live preview
+
+`SongPlan` (`SongPlan.swift`) holds the result of analysing a song: audio analysis, native analysis and the visual score. The preview and the export share it. `SongPlan.frame(at:labelTiming:hasLabel:)` is the single source of per-frame inputs, so both renderers get the same values for the same time. `VideoExporter.export(…, plan:)` takes an existing plan and skips analysis when given one.
+
+`LivePreview` draws a plan with `MetalFrameRenderer.encode(into:commandBuffer:…)` at half the export's width and height (1920 × 1080, or 1080 × 1920 in portrait), with the label laid out for that size. At the same size and time it produces the same pixels as the export renderer; a unit test checks this, including mid-fade.
+
+`LivePreviewView` is an `MTKView` with a fixed drawable size, so the layer scales the picture to the window. It is tagged Rec. 709, as the exported video is. On each display refresh it reads the audio player's current time and draws that frame. If the time hasn't changed, as when paused, it skips the redraw. The picture therefore follows the player's clock rather than a clock of its own.
+
+`PreviewSession` (in `LivePreviewScreen.swift`) owns the preview: the temporary folder for the readable audio copy, the analysis, the player and the recording's security-scoped access. It keeps that access until the preview ends, or hands it on to the credits sheet (Edit Credits) or to the export. The temporary folder is removed when the preview closes or the app quits.
+
+`VideoOrientation.profile(quality:)` still returns the 4K profile for `full` and, for `preview`, a 60 fps profile at the orientation's `previewWidth` × `previewHeight` (960 × 540 or 540 × 960). Only the CLI uses the preview profile, through `--preview`; the app has no quality choice.
+
+`VideoExporter.averageBitRate(for:)` is 60 Mbps scaled by pixel count against 3840 × 2160, with a 4 Mbps minimum. The two 4K profiles stay at 60 Mbps; preview and smoke profiles get 4 Mbps. Previously the rate was 60 Mbps when the longest side was at least 3840, otherwise 4 Mbps.
 
 The forced dark SwiftUI color scheme was removed. Native semantic colors and color-scheme-specific background/accent choices follow macOS appearance. This affects application chrome only, not output shaders or label contrast.

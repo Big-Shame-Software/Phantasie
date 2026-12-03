@@ -1,6 +1,8 @@
 import XCTest
 import AppKit
 import AVFoundation
+import Metal
+import CoreVideo
 @testable import PhantasieCore
 
 final class PipelineTests: XCTestCase {
@@ -29,6 +31,93 @@ final class PipelineTests: XCTestCase {
         XCTAssertEqual(first.seed, second.seed)
         XCTAssertEqual(first.duration, 1, accuracy: 0.0001)
         XCTAssertLessThan(first.energy(at: 0.2), first.energy(at: 0.8))
+    }
+    func testPreviewProfilesAreQuarterWidthAndHeight() {
+        let landscape = VideoOrientation.landscape.profile(quality: .preview)
+        XCTAssertEqual([landscape.width, landscape.height, landscape.fps], [960, 540, 60])
+        let portrait = VideoOrientation.portrait.profile(quality: .preview)
+        XCTAssertEqual([portrait.width, portrait.height, portrait.fps], [540, 960, 60])
+        let fullLandscape = VideoOrientation.landscape.profile(quality: .full)
+        XCTAssertEqual([fullLandscape.width, fullLandscape.height, fullLandscape.fps], [3840, 2160, 60])
+        let fullPortrait = VideoOrientation.portrait.profile(quality: .full)
+        XCTAssertEqual([fullPortrait.width, fullPortrait.height, fullPortrait.fps], [2160, 3840, 60])
+    }
+    func testBitRateScalesWithPixelsAndKeepsFloor() {
+        XCTAssertEqual(VideoExporter.averageBitRate(for: .youtube), 60_000_000)
+        XCTAssertEqual(VideoExporter.averageBitRate(for: .portrait), 60_000_000)
+        XCTAssertEqual(VideoExporter.averageBitRate(for: .smoke), 4_000_000)
+        XCTAssertEqual(VideoExporter.averageBitRate(for: VideoOrientation.landscape.profile(quality: .preview)), 4_000_000)
+        XCTAssertEqual(VideoExporter.averageBitRate(for: VideoOrientation.portrait.profile(quality: .preview)), 4_000_000)
+    }
+    func testPreviewExport() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let source = try fixture(in: folder)
+        let output = folder.appendingPathComponent("preview.mp4")
+        let profile = VideoOrientation.landscape.profile(quality: .preview)
+        try await VideoExporter.export(source: source, destination: output, profile: profile, credits: SongCredits(artist: "Test Artist", title: "Test Song"))
+        let report = try await ExportValidator.validate(output, profile: profile, expectedDuration: 1)
+        XCTAssertEqual(report.width, 960)
+        XCTAssertEqual(report.height, 540)
+        XCTAssertEqual(report.audioTracks, 1)
+    }
+    func testLivePreviewDrawsTheSamePixelsAsTheExport() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let plan = try await SongPlan.make(readableSource: try fixture(in: folder))
+        let credits = SongCredits(artist: "Test Artist", title: "Test Song", link: "example.com/x")
+        let (width, height) = (960, 540)
+        let preview = try LivePreview(plan: plan, credits: credits, cover: nil, labelTiming: .fade, width: width, height: height)
+        let exporter = try MetalFrameRenderer()
+        try exporter.configureTitles(credits.cleaned, width: width, height: height)
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
+        descriptor.usage = [.shaderWrite, .shaderRead]
+        descriptor.storageMode = .shared
+        let texture = try XCTUnwrap(preview.device.makeTexture(descriptor: descriptor))
+        var buffer: CVPixelBuffer?
+        let attributes: [CFString: Any] = [kCVPixelBufferMetalCompatibilityKey: true, kCVPixelBufferIOSurfacePropertiesKey: [:]]
+        XCTAssertEqual(CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_32BGRA, attributes as CFDictionary, &buffer), kCVReturnSuccess)
+        let pixels = try XCTUnwrap(buffer)
+        // Label on, mid-fade and gone (the 1-second fixture fades between 0.8 and 1 s).
+        for time in [0.25, 0.9, 0.999] {
+            let command = try XCTUnwrap(preview.makeCommandBuffer())
+            try preview.encode(time: time, into: texture, commandBuffer: command)
+            command.commit(); command.waitUntilCompleted()
+            var live = [UInt8](repeating: 0, count: width * height * 4)
+            texture.getBytes(&live, bytesPerRow: width * 4, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
+            try exporter.render(into: pixels, time: time, frame: plan.frame(at: time, labelTiming: .fade, hasLabel: true), seed: plan.analysis.seed)
+            CVPixelBufferLockBaseAddress(pixels, .readOnly)
+            let rowBytes = CVPixelBufferGetBytesPerRow(pixels)
+            let base = try XCTUnwrap(CVPixelBufferGetBaseAddress(pixels)).assumingMemoryBound(to: UInt8.self)
+            var exported = [UInt8](repeating: 0, count: width * height * 4)
+            for row in 0..<height { for column in 0..<(width * 4) { exported[row * width * 4 + column] = base[row * rowBytes + column] } }
+            CVPixelBufferUnlockBaseAddress(pixels, .readOnly)
+            XCTAssertEqual(zip(live, exported).filter { $0 != $1 }.count, 0, "bytes that differ in the frame at \(time) s")
+            XCTAssertGreaterThan(live.reduce(0) { $0 + Int($1) }, width * height, "frame at \(time) s is not blank")
+        }
+    }
+    func testFrameInputsFollowLabelTiming() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let plan = try await SongPlan.make(readableSource: try fixture(in: folder))
+        XCTAssertEqual(plan.frame(at: 0.5, labelTiming: .on, hasLabel: true).labelOpacity, 1)
+        XCTAssertEqual(plan.frame(at: 0.5, labelTiming: .on, hasLabel: false).labelOpacity, 0)
+        XCTAssertEqual(plan.frame(at: 0.9, labelTiming: .fade, hasLabel: true).labelOpacity, 0.5, accuracy: 0.001)
+    }
+    func testExportReusesAPreviewPlan() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let source = try fixture(in: folder)
+        let plan = try await SongPlan.make(readableSource: source)
+        let output = folder.appendingPathComponent("planned.mp4")
+        let stages = Stages()
+        try await VideoExporter.export(source: source, destination: output, profile: .smoke, credits: SongCredits(title: "Planned"), plan: plan) { stages.add($0.stage) }
+        _ = try await ExportValidator.validate(output, profile: .smoke, expectedDuration: 1)
+        XCTAssertFalse(stages.all.contains("Analyzing recording"), "a supplied plan must not be recomputed")
     }
     func testNativeExport() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -428,4 +517,12 @@ final class PipelineTests: XCTestCase {
         do { try await task.value; XCTFail("Ignored cancellation") } catch is CancellationError {} catch { XCTFail("\(error)") }
         XCTAssertFalse(FileManager.default.fileExists(atPath: output.path))
     }
+}
+
+/// Collects progress stages from the exporter's background callbacks.
+private final class Stages: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stages: [String] = []
+    func add(_ stage: String) { lock.lock(); stages.append(stage); lock.unlock() }
+    var all: [String] { lock.lock(); defer { lock.unlock() }; return stages }
 }

@@ -25,6 +25,8 @@ import PhantasieCore
     var stage = ""
     var task: Task<Void, Never>?
     var output: URL?
+    /// The live preview on screen, if any. It holds the recording's access until it ends.
+    var preview: PreviewSession?
     var error: String?
     /// Files handed over by Finder or the Dock, waiting for ContentView to review them.
     var incoming: [URL] = []
@@ -45,6 +47,8 @@ import PhantasieCore
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // A preview holds no unsaved work; end it so its temporary folder is removed.
+        model.preview?.end(releasingAccess: true); model.preview = nil
         guard let task = model.task else { return .terminateNow }
         let alert = NSAlert()
         alert.messageText = "Stop the export and quit?"
@@ -68,6 +72,7 @@ struct ContentView: View {
     @AppStorage("videoOrientation") private var orientation: VideoOrientation = .landscape
     @AppStorage("labelTiming") private var labelTiming: LabelTiming.Mode = .on
     @State private var pendingExport: ConfirmedExport?
+    @State private var pendingPreview: ConfirmedExport?
     @State private var cover: CoverArt?
     @State private var coverError: String?
     @State private var choosingCover = false
@@ -88,7 +93,9 @@ struct ContentView: View {
         VStack(spacing: 24) {
             HStack { Text("PHANTASIE").font(.system(.caption, design: .rounded).weight(.bold)).tracking(4); Spacer(); Text("LIVING LIGHT").font(.caption2).foregroundStyle(.secondary) }
             Spacer()
-            if model.output != nil {
+            if model.task == nil, model.preview != nil {
+                EmptyView()
+            } else if model.output != nil {
                 Image(systemName: "checkmark.circle").font(.system(size: 64, weight: .ultraLight)).accessibilityHidden(true)
             } else {
                 PixelTape(size: 128)
@@ -98,6 +105,8 @@ struct ContentView: View {
                 ProgressView(value: model.progress).frame(maxWidth: 380)
                 Text("\(Int(model.progress * 100))%").monospacedDigit().foregroundStyle(.secondary)
                 Button("Cancel") { model.task?.cancel() }
+            } else if let preview = model.preview {
+                LivePreviewScreen(session: preview, onEditCredits: editCredits, onExport: exportFromPreview, onClose: closePreview)
             } else if let output = model.output {
                 Text("Music video created").font(.title)
                 Text(output.lastPathComponent).foregroundStyle(.secondary)
@@ -124,9 +133,16 @@ struct ContentView: View {
             releasePendingSource()
             // The next recording starts with no cover; a confirmed cover was already captured with the export.
             cover = nil; coverError = nil
+            if let request = pendingPreview {
+                pendingPreview = nil
+                model.error = nil; model.output = nil
+                model.preview = PreviewSession(request: request)
+            }
             if let request = pendingExport {
                 pendingExport = nil
-                export(request.source, accessed: request.accessed, credits: request.credits, orientation: request.orientation, timing: request.timing, cover: request.cover)
+                if let choice = chooseDestination(for: request) {
+                    startExport(request, to: choice.destination, overwrite: choice.overwrite, plan: nil)
+                } else if request.accessed { request.source.stopAccessingSecurityScopedResource() }
             }
         }) {
             VStack(alignment: .leading, spacing: 18) {
@@ -151,7 +167,9 @@ struct ContentView: View {
                 HStack {
                     Button("Cancel") { showingCredits = false }.keyboardShortcut(.cancelAction)
                     Spacer()
-                    Button("Continue to Export…") { confirmCredits() }
+                    Button("Preview") { confirmCredits(preview: true) }
+                        .disabled(loadingMetadata || !credits.isValid || linkProblem != nil)
+                    Button("Continue to Export…") { confirmCredits(preview: false) }
                         .keyboardShortcut(.defaultAction).disabled(loadingMetadata || !credits.isValid || linkProblem != nil)
                 }
             }.padding(24).frame(width: 800).interactiveDismissDisabled(loadingMetadata)
@@ -179,6 +197,8 @@ struct ContentView: View {
         } isTargeted: { targeted = $0 }
         .onChange(of: model.incoming) { _, _ in openIncoming() }
         .onAppear { model.openMainWindow = { openWindow(id: "main") }; openIncoming() }
+        // Closing the window must not leave the preview playing with nothing on screen.
+        .onDisappear { model.preview?.pause() }
     }
     private var linkProblem: String? {
         do { _ = try QRLink.payload(from: credits.link); return nil } catch { return error.localizedDescription }
@@ -299,6 +319,8 @@ struct ContentView: View {
     }
     private func begin(_ source: URL) {
         guard model.task == nil, pendingSource == nil else { return }
+        // A new recording replaces the one being previewed.
+        closePreview()
         model.error = nil
         pendingAccess = source.startAccessingSecurityScopedResource()
         pendingSource = source
@@ -321,30 +343,55 @@ struct ContentView: View {
         if pendingAccess, let pendingSource { pendingSource.stopAccessingSecurityScopedResource() }
         pendingSource = nil; pendingAccess = false
     }
-    private func confirmCredits() {
+    private func confirmCredits(preview: Bool) {
         guard let source = pendingSource, credits.isValid, linkProblem == nil else { return }
         let accessed = pendingAccess
         let confirmed = credits.cleaned
         artistMemory.remember(confirmed.originallyBy)
         artistMemory.remember(confirmed.artist)
-        pendingExport = ConfirmedExport(source: source, accessed: accessed, credits: confirmed, orientation: orientation, timing: labelTiming, cover: cover)
+        let request = ConfirmedExport(source: source, accessed: accessed, credits: confirmed, orientation: orientation, timing: labelTiming, cover: cover)
+        if preview { pendingPreview = request } else { pendingExport = request }
+        // The request now owns the recording's access; the sheet's dismissal must not release it.
         pendingSource = nil; pendingAccess = false; showingCredits = false
     }
-    private func export(_ source: URL, accessed: Bool, credits: SongCredits, orientation: VideoOrientation, timing: LabelTiming.Mode, cover: CoverArt?) {
+    /// Back to the credits sheet with the previewed choices; the recording's access moves back to the sheet.
+    private func editCredits() {
+        guard let preview = model.preview else { return }
+        let request = preview.request
+        preview.end(releasingAccess: false); model.preview = nil
+        pendingSource = request.source; pendingAccess = request.accessed
+        credits = request.credits; cover = request.cover; coverError = nil; metadataNotice = nil; loadingMetadata = false
+        orientation = request.orientation; labelTiming = request.timing
+        showingCredits = true
+    }
+    /// Exports the previewed recording, reusing its analysis. Cancelling the save panel keeps the preview.
+    private func exportFromPreview() {
+        guard let preview = model.preview, let plan = preview.plan else { return }
+        preview.pause()
+        guard let choice = chooseDestination(for: preview.request) else { return }
+        preview.end(releasingAccess: false); model.preview = nil
+        startExport(preview.request, to: choice.destination, overwrite: choice.overwrite, plan: plan)
+    }
+    private func closePreview() {
+        model.preview?.end(releasingAccess: true); model.preview = nil
+    }
+    private func chooseDestination(for request: ConfirmedExport) -> (destination: URL, overwrite: Bool)? {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.mpeg4Movie]
-        let name = [credits.artist, credits.title].filter { !$0.isEmpty }.joined(separator: " - ")
+        let name = [request.credits.artist, request.credits.title].filter { !$0.isEmpty }.joined(separator: " - ")
         panel.nameFieldStringValue = name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-") + ".mp4"
-        panel.directoryURL = source.deletingLastPathComponent()
+        panel.directoryURL = request.source.deletingLastPathComponent()
         // Files opened from the Dock while the panel is up must not start a second review.
         choosingDestination = true
         let response = panel.runModal()
         choosingDestination = false
-        guard response == .OK, let destination = panel.url else {
-            if accessed { source.stopAccessingSecurityScopedResource() }; return
-        }
+        guard response == .OK, let destination = panel.url else { return nil }
         // NSSavePanel's OK result includes the user's Replace confirmation for an existing file.
-        let overwriteApproved = FileManager.default.fileExists(atPath: destination.path)
+        return (destination, FileManager.default.fileExists(atPath: destination.path))
+    }
+    private func startExport(_ request: ConfirmedExport, to destination: URL, overwrite overwriteApproved: Bool, plan: SongPlan?) {
+        let source = request.source, accessed = request.accessed, credits = request.credits, orientation = request.orientation
+        let timing = request.timing, cover = request.cover
         model.error = nil; model.output = nil; model.progress = 0; model.stage = "Checking destination"
         let model = model
         model.task = Task {
@@ -352,7 +399,7 @@ struct ContentView: View {
             do {
                 let work = Task.detached {
                     try await VideoExporter.export(source: source, destination: destination, profile: orientation.profile, credits: credits, cover: cover,
-                        labelTiming: timing, overwrite: overwriteApproved) { update in
+                        labelTiming: timing, overwrite: overwriteApproved, plan: plan) { update in
                         Task { @MainActor in model.progress = update.fraction; model.stage = update.stage }
                     }
                 }
@@ -368,7 +415,7 @@ struct ContentView: View {
 }
 
 /// A reviewed recording ready to export, with the choices made in the credits sheet.
-private struct ConfirmedExport {
+struct ConfirmedExport {
     let source: URL
     let accessed: Bool
     let credits: SongCredits

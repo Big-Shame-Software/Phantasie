@@ -137,6 +137,16 @@ final class LabelExtrasTests: XCTestCase {
         }
     }
 
+    func testQRCodeDecodesAtPreviewSize() throws {
+        let link = "https://example.com/chroma-tone?track=12&ref=label"
+        for (width, height) in [(960, 540), (540, 960)] {
+            let credits = SongCredits(artist: "Beyonce", title: "Formation", album: "Lemonade", recordLabel: "Parkwood Entertainment", year: "2015", link: link)
+            let artwork = try LabelArtwork.render(credits: credits, width: width, height: height)
+            let qr = try XCTUnwrap(artwork.qrBounds)
+            XCTAssertEqual(try decodedQRMessages(in: artwork, bounds: qr), [link], "\(width)x\(height)")
+        }
+    }
+
     func testQRCodeDecodesWithCoverPresent() throws {
         let folder = try temporaryFolder()
         defer { try? FileManager.default.removeItem(at: folder) }

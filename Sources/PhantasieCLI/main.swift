@@ -6,7 +6,7 @@ import PhantasieCore
         do {
             let args = Array(CommandLine.arguments.dropFirst())
             guard args.count >= 2 else {
-                print("Usage: phantasie render INPUT OUTPUT [--smoke] [--portrait] [--title TITLE] [--artist ARTIST] [--album ALBUM] [--label LABEL] [--year YEAR] [--originally-by ARTIST] [--cover PATH] [--link URL] [--fade]\n       phantasie direct INPUT\n       phantasie understand INPUT\n       phantasie analyze INPUT\n       phantasie validate OUTPUT")
+                print("Usage: phantasie render INPUT OUTPUT [--smoke] [--portrait] [--preview] [--title TITLE] [--artist ARTIST] [--album ALBUM] [--label LABEL] [--year YEAR] [--originally-by ARTIST] [--cover PATH] [--link URL] [--fade]\n       phantasie direct INPUT\n       phantasie understand INPUT\n       phantasie analyze INPUT\n       phantasie validate OUTPUT")
                 return
             }
             let url = URL(fileURLWithPath: args[1])
@@ -34,7 +34,7 @@ import PhantasieCore
                 var index = 3
                 while index < args.count {
                     let flag = args[index]
-                    if flag == "--smoke" || flag == "--portrait" || flag == "--fade" { index += 1; continue }
+                    if flag == "--smoke" || flag == "--portrait" || flag == "--preview" || flag == "--fade" { index += 1; continue }
                     guard ["--title", "--artist", "--album", "--label", "--year", "--originally-by", "--cover", "--link"].contains(flag), index + 1 < args.count else {
                         throw PhantasieError.message("Unknown or incomplete option: \(flag)")
                     }
@@ -50,6 +50,8 @@ import PhantasieCore
                 _ = try QRLink.payload(from: credits.link)
                 try await VideoExporter.export(source: url, destination: URL(fileURLWithPath: args[2]), profile: args.contains("--smoke")
                     ? (args.contains("--portrait") ? ExportProfile(width: 360, height: 640, fps: 60) : .smoke)
+                    : args.contains("--preview")
+                    ? (args.contains("--portrait") ? VideoOrientation.portrait : .landscape).profile(quality: .preview)
                     : (args.contains("--portrait") ? .portrait : .youtube), credits: credits.cleaned, cover: cover,
                     labelTiming: args.contains("--fade") ? .fade : .on) { value in
                     if Int(value.fraction * 100) % 10 == 0 { print("\(value.stage): \(Int(value.fraction * 100))%") }
