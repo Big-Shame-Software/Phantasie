@@ -102,6 +102,8 @@ Phantasie uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Chang
 
 If an export fails, please open an issue on this repository. Click **Show Error Details**, then **Copy Error**, and paste it in with the audio format and your macOS version. The error includes the audio file's name, so edit that out if you'd rather not share it. We don't take pull requests, so an issue is the way in.
 
+Giving money is optional and unlocks nothing. If you'd like to anyway, the Bitcoin address is under **Support** on the [Big Shame Software profile](https://github.com/Big-Shame-Software).
+
 ## Credits and thanks
 
 - Beat, vocal and song-structure analysis come from Apple's Music Understanding framework. Rendering and encoding use Metal, AVFoundation, Accelerate and Core Text.
